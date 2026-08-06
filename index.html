@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tiny Office — a cozy pixel office for remote workers</title>
+<style>
+  :root{
+    --bg:#1a1626; --panel:#241f33; --panel2:#2e2842; --ink:#f2ecdc; --ink-dim:#a99fc2;
+    --accent:#ffb454; --accent2:#7ee0a3; --line:#3c3554; --danger:#ff7a7a;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Courier New", ui-monospace, monospace;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  /* ---------- top bar ---------- */
+  #topbar{
+    display:flex; align-items:center; gap:14px; padding:8px 14px;
+    background:var(--panel); border-bottom:2px solid var(--line); flex-wrap:wrap;
+  }
+  #logo{font-weight:bold; letter-spacing:1px; color:var(--accent); font-size:15px; white-space:nowrap;}
+  #logo span{color:var(--accent2);}
+  #clock{font-size:14px; background:var(--panel2); padding:4px 10px; border:2px solid var(--line); border-radius:4px; min-width:110px; text-align:center;}
+  #mystatus{
+    font-size:13px; padding:4px 10px; border-radius:4px; border:2px solid var(--line);
+    background:var(--panel2); display:flex; align-items:center; gap:6px;
+  }
+  #mystatus .dot{width:9px;height:9px;border-radius:2px;background:var(--accent2);display:inline-block;}
+  #overrideSel{
+    background:var(--panel2); color:var(--ink); border:2px solid var(--line); border-radius:4px;
+    font-family:inherit; font-size:12px; padding:4px 8px; width:auto; min-width:170px; max-width:220px;
+  }
+  .tbtn{
+    background:var(--panel2); color:var(--ink); border:2px solid var(--line); border-radius:4px;
+    font-family:inherit; font-size:12px; padding:4px 9px; cursor:pointer;
+  }
+  .tbtn:hover{border-color:var(--accent); color:var(--accent);}
+  .tbtn.on{border-color:var(--accent2); color:var(--accent2);}
+  #topspacer{flex:1;}
+  /* ---------- main layout ---------- */
+  #main{flex:1; display:flex; min-height:0;}
+  #stagewrap{
+    flex:1; display:flex; align-items:center; justify-content:center;
+    padding:10px; min-width:0; position:relative;
+  }
+  #stage{
+    image-rendering:pixelated; image-rendering:crisp-edges;
+    max-width:100%; max-height:100%;
+    border:3px solid #0d0a16; border-radius:6px;
+    box-shadow:0 10px 40px rgba(0,0,0,.5);
+    cursor:pointer; outline:none;
+  }
+  /* ---------- sidebar ---------- */
+  #side{
+    width:250px; background:var(--panel); border-left:2px solid var(--line);
+    display:flex; flex-direction:column; overflow-y:auto; flex-shrink:0;
+  }
+  #side h2{
+    font-size:12px; letter-spacing:2px; color:var(--ink-dim); text-transform:uppercase;
+    padding:10px 12px 6px;
+  }
+  .member{
+    display:flex; align-items:center; gap:9px; padding:7px 12px;
+    border-bottom:1px solid #2a2440;
+  }
+  .member .face{
+    width:26px; height:26px; border-radius:4px; border:2px solid #0d0a16;
+    display:flex; align-items:center; justify-content:center;
+    font-size:13px; font-weight:bold; color:#1a1626; flex-shrink:0;
+    image-rendering:pixelated;
+  }
+  .member .minfo{min-width:0; flex:1;}
+  .member .mname{font-size:13px; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .member .mstat{font-size:11px; color:var(--ink-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .member.away{opacity:.45;}
+  .member.you .mname{color:var(--accent);}
+  #zonemenu{padding:8px 12px 14px; display:grid; grid-template-columns:1fr 1fr; gap:6px;}
+  .zbtn{
+    background:var(--panel2); border:2px solid var(--line); color:var(--ink); border-radius:4px;
+    font-family:inherit; font-size:11px; padding:6px 4px; cursor:pointer; text-align:left; line-height:1.35;
+  }
+  .zbtn b{display:block; font-size:11px;}
+  .zbtn small{color:var(--ink-dim); font-size:10px;}
+  .zbtn:hover{border-color:var(--accent);}
+  /* ---------- footer hint ---------- */
+  #hintbar{
+    padding:6px 14px; background:var(--panel); border-top:2px solid var(--line);
+    font-size:12px; color:var(--ink-dim); min-height:30px; display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+  }
+  #ctxhint{color:var(--accent);}
+  kbd{
+    background:var(--panel2); border:1px solid var(--line); border-bottom-width:3px; border-radius:3px;
+    padding:0 5px; font-family:inherit; font-size:11px; color:var(--ink);
+  }
+  /* ---------- toasts ---------- */
+  #toasts{position:absolute; right:16px; bottom:16px; display:flex; flex-direction:column; gap:8px; z-index:40; pointer-events:none; max-width:290px;}
+  .toast{
+    background:var(--panel); border:2px solid var(--line); border-left:4px solid var(--accent);
+    padding:8px 12px; border-radius:4px; font-size:12px; animation:tin .25s ease-out;
+    box-shadow:0 6px 18px rgba(0,0,0,.45);
+  }
+  @keyframes tin{from{transform:translateY(10px); opacity:0;} to{transform:none; opacity:1;}}
+  /* ---------- modals ---------- */
+  #overlay{
+    position:fixed; inset:0; background:rgba(10,7,20,.72); display:none;
+    align-items:center; justify-content:center; z-index:100; padding:20px;
+  }
+  #overlay.show{display:flex;}
+  .modal{
+    background:var(--panel); border:3px solid var(--line); border-radius:8px;
+    max-width:430px; width:100%; padding:22px; box-shadow:0 20px 60px rgba(0,0,0,.6);
+  }
+  .modal h3{color:var(--accent); font-size:16px; margin-bottom:10px; letter-spacing:.5px;}
+  .modal p{font-size:13px; line-height:1.55; color:var(--ink-dim); margin-bottom:12px;}
+  .modal .choices{display:flex; flex-direction:column; gap:8px; margin-bottom:12px;}
+  .choice{
+    background:var(--panel2); border:2px solid var(--line); border-radius:5px; color:var(--ink);
+    font-family:inherit; font-size:13px; padding:10px 12px; cursor:pointer; text-align:left; line-height:1.4;
+  }
+  .choice:hover{border-color:var(--accent2);}
+  .choice small{display:block; color:var(--ink-dim); font-size:11px;}
+  .mrow{display:flex; gap:8px; justify-content:flex-end;}
+  .mbtn{
+    background:var(--panel2); border:2px solid var(--line); color:var(--ink); border-radius:5px;
+    font-family:inherit; font-size:13px; padding:8px 16px; cursor:pointer;
+  }
+  .mbtn.primary{border-color:var(--accent); color:var(--accent);}
+  .mbtn:hover{filter:brightness(1.2);}
+  .modal input[type=text]{
+    width:100%; background:var(--panel2); border:2px solid var(--line); color:var(--ink);
+    font-family:inherit; font-size:13px; padding:8px; border-radius:4px; margin-bottom:12px;
+  }
+  .labelrow{display:flex; gap:10px; margin-bottom:12px; font-size:12px; color:var(--ink-dim); flex-wrap:wrap;}
+  .labelrow label{display:flex; gap:5px; align-items:center; cursor:pointer;}
+  .keylist{list-style:none; font-size:13px; line-height:2; margin-bottom:10px;}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="logo">⬛ TINY <span>OFFICE</span></div>
+  <div id="clock">--:--</div>
+  <div id="mystatus"><span class="dot"></span><span id="mystatustext">Arriving…</span></div>
+  <select id="overrideSel" title="Manually correct your status (P-06)">
+    <option value="">✎ override status…&nbsp;</option>
+    <option>Focusing</option>
+    <option>Free to chat</option>
+    <option>In a meeting</option>
+    <option>Eating lunch</option>
+    <option>Taking it easy</option>
+    <option>Taking a walk</option>
+    <option>Away</option>
+  </select>
+  <div id="topspacer"></div>
+  <button class="tbtn on" id="timeBtn" title="Switch between your real clock and a fast 5-minute demo day">🕘 real time</button>
+  <button class="tbtn" id="soundBtn" title="Ambient sound (defaults off)">🔇 sound</button>
+  <button class="tbtn" id="motionBtn" title="Reduced motion: instant travel, no bobbing">🏃 motion: full</button>
+  <button class="tbtn" id="helpBtn">? help</button>
+</div>
+
+<div id="main">
+  <div id="stagewrap">
+    <canvas id="stage" width="864" height="480" tabindex="0" aria-label="Tiny Office scene. Use the roster and zone menu on the right for a text alternative."></canvas>
+    <div id="toasts"></div>
+  </div>
+  <div id="side">
+    <h2>Office · Peach&nbsp;St.</h2>
+    <div id="roster" aria-live="polite"></div>
+    <h2>Go to… <small style="letter-spacing:0">(keys 1–7)</small></h2>
+    <div id="zonemenu"></div>
+  </div>
+</div>
+
+<div id="hintbar">
+  <span><kbd>W A S D</kbd>/<kbd>←↑↓→</kbd> move</span>
+  <span>🖱 click floor to walk</span>
+  <span><kbd>E</kbd> interact</span>
+  <span><kbd>N</kbd> leave note</span>
+  <span id="ctxhint"></span>
+</div>
+
+<div id="overlay"><div class="modal" id="modalbox"></div></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   TINY OFFICE — playable pixel prototype of the PRD
+   Location becomes status. One room, seven zones, five simulated
+   coworkers living through an accelerated workday.
+===================================================================== */
+
+/* ---------------- world constants ---------------- */
+const TW=36, TH=20, T=24, U=3;               // tiles wide/high, tile px, art px unit
+const cv=document.getElementById('stage'), cx=cv.getContext('2d');
+
+/* tile kinds */
+const K={VOID:0,FLOOR:1,WALL:2,GLASS:3,GRASS:4,PATH:5,FENCE:6,RUG:7,MAT:8};
+const kind=[], solid=[];
+for(let y=0;y<TH;y++){kind.push(new Array(TW).fill(K.GRASS)); solid.push(new Array(TW).fill(0));}
+
+function rect(x0,y0,x1,y1,fn){for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)fn(x,y);}
+function setK(x,y,k,s){kind[y][x]=k; solid[y][x]=s?1:0;}
+
+/* office interior */
+rect(1,1,26,14,(x,y)=>setK(x,y,K.FLOOR,0));
+/* office walls */
+rect(0,0,27,0,(x,y)=>setK(x,y,K.WALL,1));
+rect(0,15,27,15,(x,y)=>setK(x,y,K.WALL,1));
+rect(0,0,0,15,(x,y)=>setK(x,y,K.WALL,1));
+rect(27,0,27,15,(x,y)=>setK(x,y,K.WALL,1));
+/* front door gap (bottom) + welcome mat */
+setK(8,15,K.MAT,0);
+/* garden door gap (right wall) */
+setK(27,8,K.MAT,0);
+/* meeting room glass walls */
+rect(18,1,18,5,(x,y)=>setK(x,y,K.GLASS,1));
+rect(18,6,26,6,(x,y)=>setK(x,y,K.GLASS,1));
+setK(22,6,K.FLOOR,0);                        // meeting door gap
+/* garden fence */
+rect(28,0,35,0,(x,y)=>setK(x,y,K.FENCE,1));
+rect(28,19,35,19,(x,y)=>setK(x,y,K.FENCE,1));
+rect(35,1,35,18,(x,y)=>setK(x,y,K.FENCE,1));
+rect(28,16,34,19,(x,y)=>{if(kind[y][x]===K.GRASS&&y===19)setK(x,y,K.FENCE,1);});
+/* bottom outside strip fence */
+rect(0,19,27,19,(x,y)=>setK(x,y,K.FENCE,1));
+/* garden path loop */
+for(let x=29;x<=34;x++){setK(x,2,K.PATH,0); setK(x,17,K.PATH,0);}
+for(let y=2;y<=17;y++){setK(29,y,K.PATH,0); setK(34,y,K.PATH,0);}
+setK(28,8,K.PATH,0);
+/* sofa rug */
+rect(2,12,4,14,(x,y)=>setK(x,y,K.RUG,0));
+
+/* ---------------- props ---------------- */
+/* desks: {x,y} = left tile of 2-wide desk; chair at (x,y+1) */
+const DESKS=[
+  {x:2,y:2},{x:6,y:2},{x:10,y:2},{x:14,y:2},
+  {x:2,y:6},{x:6,y:6},{x:10,y:6},{x:14,y:6},
+];
+DESKS.forEach(d=>{solid[d.y][d.x]=1; solid[d.y][d.x+1]=1;});
+/* meeting table */
+rect(20,2,24,3,(x,y)=>solid[y][x]=1);
+/* coffee counter */
+rect(24,8,26,8,(x,y)=>solid[y][x]=1);
+/* lunch table */
+rect(11,10,14,11,(x,y)=>solid[y][x]=1);
+/* sofa back (left wall of nook) */
+rect(1,12,1,14,(x,y)=>solid[y][x]=1);
+/* plants */
+const PLANTS=[[5,12],[16,13],[19,8],[1,10],[26,1]];
+PLANTS.forEach(p=>solid[p[1]][p[0]]=1);
+/* trees & bench in garden */
+const TREES=[[31,5],[33,13],[30,15]];
+TREES.forEach(p=>solid[p[1]][p[0]]=1);
+const BENCH={x:31,y:9}; // walkable sit
+/* bookshelf */
+rect(1,9,1,9,(x,y)=>solid[y][x]=1);
+
+const walk=(x,y)=> x>=0&&y>=0&&x<TW&&y<TH && !solid[y][x] && kind[y][x]!==K.VOID;
+
+/* ---------------- zones ---------------- */
+const PLAYER_DESK=DESKS[6]; // (10,6)
+const ZONES={
+  desk:   {name:"Your desk",   emoji:"🖥️", status:"Focusing",        rect:[10,6,11,7], anchor:[10,7], key:"1"},
+  meeting:{name:"Meeting room",emoji:"📋", status:"In a meeting",    rect:[19,1,26,5], anchor:[22,4], key:"2"},
+  coffee: {name:"Coffee corner",emoji:"☕", status:"Free to chat",   rect:[23,9,26,11],anchor:[25,9], key:"3"},
+  lunch:  {name:"Lunch table", emoji:"🍜", status:"Eating lunch",    rect:[10,9,15,12],anchor:[12,12],key:"4"},
+  sofa:   {name:"Sofa nook",   emoji:"🛋️", status:"Taking it easy",  rect:[2,12,4,14], anchor:[2,13], key:"5"},
+  garden: {name:"Garden path", emoji:"🌿", status:"Taking a walk",   rect:[28,1,34,18],anchor:[29,8], key:"6"},
+  door:   {name:"Front door",  emoji:"🔑", status:"Finished for the day", rect:[7,13,9,14], anchor:[8,14], key:"7"},
+};
+function zoneAt(tx,ty){
+  for(const id in ZONES){const r=ZONES[id].rect;
+    if(tx>=r[0]&&ty>=r[1]&&tx<=r[2]&&ty<=r[3]) return id;}
+  if(tx>=28||kind[ty]&&kind[ty][tx]===K.PATH) return (tx>=28)?"garden":null;
+  return null;
+}
+
+/* ---------------- pathfinding (BFS) ---------------- */
+function findPath(sx,sy,tx,ty){
+  if(!walk(tx,ty)){ // nudge to nearest walkable neighbour
+    const alt=[[0,1],[0,-1],[1,0],[-1,0],[1,1],[-1,-1],[1,-1],[-1,1]].map(d=>[tx+d[0],ty+d[1]]).find(p=>walk(p[0],p[1]));
+    if(!alt) return null; tx=alt[0]; ty=alt[1];
+  }
+  const q=[[sx,sy]], prev={}, seen=new Set([sx+","+sy]);
+  while(q.length){
+    const [x,y]=q.shift();
+    if(x===tx&&y===ty){
+      const path=[]; let k=x+","+y;
+      while(k!==sx+","+sy){const [px,py]=k.split(",").map(Number); path.unshift([px,py]); k=prev[k];}
+      return path;
+    }
+    for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+      const nx=x+dx, ny=y+dy, kk=nx+","+ny;
+      if(walk(nx,ny)&&!seen.has(kk)){seen.add(kk); prev[kk]=x+","+y; q.push([nx,ny]);}
+    }
+  }
+  return null;
+}
+
+/* ---------------- characters ---------------- */
+const PALS={
+  you:  {skin:"#f5c9a0",hair:"#3b2b23",shirt:"#ffb454",pants:"#3e4a6b",tag:"#ffb454"},
+  maya: {skin:"#8a5a3b",hair:"#151015",shirt:"#7ee0a3",pants:"#31404f",tag:"#7ee0a3"},
+  jonas:{skin:"#f0b98c",hair:"#c9903c",shirt:"#6db3f2",pants:"#454033",tag:"#6db3f2"},
+  priya:{skin:"#b57b4e",hair:"#241a12",shirt:"#e88fb8",pants:"#3a3350",tag:"#e88fb8"},
+  leo:  {skin:"#f3c39a",hair:"#4d4d55",shirt:"#c9b2f0",pants:"#31453b",tag:"#c9b2f0"},
+  tam:  {skin:"#d9a06b",hair:"#5d2f1c",shirt:"#f0e18a",pants:"#4a3844",tag:"#f0e18a"},
+};
+
+function mkChar(id,name,pal,desk){
+  return {
+    id,name,pal,desk,
+    x:(desk.x)*T+T/2, y:(desk.y+1)*T+T/2,   // px position (feet center)
+    path:[], face:"up", frame:0, moving:false,
+    sitting:true, present:true, status:"Focusing", zone:"desk",
+    bubble:null, bubbleT:0, speed:86, plan:[], planIdx:0, waitUntil:0,
+    override:null, headphones:false,
+  };
+}
+
+const you=mkChar("you","Stephanie",PALS.you,PLAYER_DESK);
+you.status="Arriving"; you.sitting=false;
+you.x=8*T+T/2; you.y=14*T+T/2; // start just inside the front door
+
+const coworkers=[
+  mkChar("maya","Maya",PALS.maya,DESKS[0]),
+  mkChar("jonas","Jonas",PALS.jonas,DESKS[1]),
+  mkChar("priya","Priya",PALS.priya,DESKS[3]),
+  mkChar("leo","Leo",PALS.leo,DESKS[4]),
+  mkChar("tam","Tam",PALS.tam,DESKS[7]),
+];
+coworkers.forEach(c=>{c.present=false; c.status="Not in yet"; c.zone=null; c.sitting=false;});
+const everyone=[you,...coworkers];
+
+/* ---------------- game clock ---------------- */
+let realTime=true;                // office runs on the actual clock by default
+let gmin=8*60+56;                 // demo-mode start: 8:56 AM
+const MIN_PER_SEC=1.6;            // demo mode: full 9→5 day ≈ 5 real minutes
+let dayOver=false, leftOffice=false, modeEpoch=0;
+function nowMin(){const d=new Date(); return d.getHours()*60+d.getMinutes()+d.getSeconds()/60;}
+function durMs(gameMinutes){return realTime? gameMinutes*60000 : gameMinutes*1000/MIN_PER_SEC;}
+function fmtTime(m){
+  m=Math.floor(m)%1440; let h=Math.floor(m/60), mm=m%60, ap=h>=12?"PM":"AM";
+  h=h%12; if(h===0)h=12; return h+":"+String(mm).padStart(2,"0")+" "+ap;
+}
+
+/* ---------------- schedules for coworkers ---------------- */
+const R=(a,b)=>a+Math.random()*(b-a);
+function buildSchedule(c,i){
+  const s=[];
+  s.push({t:R(540,562), do:"arrive"});                       // 9:00–9:22
+  s.push({t:R(605,645), do:"coffee", dur:R(6,9)});           // ~10:05–10:45
+  if(c.id==="maya"||c.id==="jonas") s.push({t:660, do:"meeting", dur:38});   // 11:00 stand-up
+  s.push({t:R(720,742), do:"lunch", dur:R(30,40)});          // noon
+  const aft=["walkloop","coffee","sofa"][i%3];
+  s.push({t:R(870,930), do:aft, dur:R(9,14)});               // 2:30–3:30
+  s.push({t:R(1015,1045), do:"leave"});                      // 4:55–5:25
+  return s.sort((a,b)=>a.t-b.t);
+}
+coworkers.forEach((c,i)=>{c.sched=buildSchedule(c,i); c.schedIdx=0;});
+
+/* ---------------- movement helpers ---------------- */
+function tileOf(ch){return [Math.floor(ch.x/T), Math.floor(ch.y/T)];}
+function sendTo(ch,tx,ty,onArrive){
+  const [sx,sy]=tileOf(ch);
+  const p=findPath(sx,sy,tx,ty);
+  if(!p){onArrive&&onArrive(); return;}
+  if(reducedMotion&&ch===you){ // instant placement
+    const last=p[p.length-1]||[tx,ty];
+    ch.x=last[0]*T+T/2; ch.y=last[1]*T+T/2; ch.path=[]; ch.sitting=false;
+    onArrive&&onArrive(); arriveCheck(ch); return;
+  }
+  ch.path=p.map(pt=>[pt[0]*T+T/2, pt[1]*T+T/2]);
+  ch.onArrive=onArrive||null; ch.sitting=false;
+}
+function stepChar(ch,dt){
+  if(!ch.path.length){ch.moving=false; return;}
+  ch.moving=true;
+  const [txp,typ]=ch.path[0];
+  const dx=txp-ch.x, dy=typ-ch.y, d=Math.hypot(dx,dy), sp=ch.speed*dt;
+  if(Math.abs(dx)>Math.abs(dy)) ch.face=dx>0?"right":"left"; else if(dy!==0) ch.face=dy>0?"down":"up";
+  if(d<=sp){ch.x=txp; ch.y=typ; ch.path.shift();
+    if(!ch.path.length){ch.moving=false; const f=ch.onArrive; ch.onArrive=null; f&&f(); arriveCheck(ch);}
+  } else {ch.x+=dx/d*sp; ch.y+=dy/d*sp;}
+  ch.frame+=dt*10;
+}
+
+/* ---------------- status on arrival (CORE RULE) ---------------- */
+let meetingLocked=false;
+function setStatus(ch,st,zone){
+  ch.status=st; ch.zone=zone;
+  if(ch===you){you.override=null; syncUI();}
+  else syncUI();
+}
+function arriveCheck(ch){
+  if(dayOver) return;
+  const [tx,ty]=tileOf(ch);
+  const z=zoneAt(tx,ty);
+  if(ch!==you){return;}
+  if(z==="desk"){ ch.sitting=true; ch.face="up"; setStatus(ch,ch.headphones?"Focusing · do not disturb":"Focusing","desk"); deskNoteCheck(); }
+  else if(z==="meeting"){ setStatus(ch,"In a meeting","meeting"); }
+  else if(z==="coffee"){ setStatus(ch,"Free to chat","coffee"); maybeGreet("coffee"); }
+  else if(z==="lunch"){ ch.sitting=true; ch.face="up"; setStatus(ch,"Eating lunch","lunch"); maybeGreet("lunch"); }
+  else if(z==="sofa"){ ch.sitting=true; ch.face="right"; openSofaModal(); }
+  else if(z==="garden"){ setStatus(ch,"Taking a walk","garden"); }
+  else if(z==="door"){ hint("Press <kbd>E</kbd> to pick up the brass key and lock up 🔑"); setStatus(ch,"By the door","door"); }
+  else { setStatus(ch,"Wandering",null); }
+}
+
+/* ---------------- input ---------------- */
+const keys={};
+let reducedMotion=false, soundOn=false;
+window.addEventListener('keydown',e=>{
+  if(document.getElementById('overlay').classList.contains('show')){
+    if(e.key==="Escape") closeModal(); return;
+  }
+  const k=e.key.toLowerCase();
+  keys[k]=true;
+  if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)) e.preventDefault();
+  if(k==="e") interact();
+  if(k==="n") noteAction();
+  if(k>="1"&&k<="7"){const id=Object.keys(ZONES).find(z=>ZONES[z].key===k); if(id) travelTo(id);}
+  if(k==="h"&&you.zone==="desk"){you.headphones=!you.headphones;
+    setStatus(you,you.headphones?"Focusing · do not disturb":"Focusing","desk");
+    toast(you.headphones?"🎧 Headphones on — do not disturb":"🎧 Headphones off");}
+});
+window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+
+cv.addEventListener('click',e=>{
+  cv.focus();
+  const r=cv.getBoundingClientRect();
+  const tx=Math.floor((e.clientX-r.left)*(cv.width/r.width)/T);
+  const ty=Math.floor((e.clientY-r.top)*(cv.height/r.height)/T);
+  handleTapDestination(tx,ty);
+});
+function handleTapDestination(tx,ty){
+  if(dayOver) return;
+  if(zoneAt(tx,ty)==="meeting"&&meetingLocked){
+    bubble(you,"🔒"); toast("The meeting room is closed. Walk to the glass door and press E to knock.");
+  }
+  sendTo(you,tx,ty);
+}
+function travelTo(id){
+  if(dayOver) return;
+  const a=ZONES[id].anchor; sendTo(you,a[0],a[1]);
+  toast("Heading to "+ZONES[id].name+" "+ZONES[id].emoji);
+}
+
+/* keyboard continuous movement */
+function playerMove(dt){
+  if(dayOver) return;
+  let vx=0,vy=0;
+  if(keys["w"]||keys["arrowup"])vy-=1;
+  if(keys["s"]||keys["arrowdown"])vy+=1;
+  if(keys["a"]||keys["arrowleft"])vx-=1;
+  if(keys["d"]||keys["arrowright"])vx+=1;
+  if(vx||vy){
+    you.path=[]; you.onArrive=null;
+    if(you.sitting){you.sitting=false;}
+    const sp=you.speed*dt*(vx&&vy?0.707:1);
+    const nx=you.x+vx*sp, ny=you.y+vy*sp, rad=7;
+    if(canStand(nx,you.y,rad)) you.x=nx;
+    if(canStand(you.x,ny,rad)) you.y=ny;
+    you.face = vx<0?"left":vx>0?"right":(vy<0?"up":"down");
+    you.frame+=dt*10; you.moving=true;
+    you.movedSinceArrive=true;
+  } else if(you.moving&&!you.path.length){
+    you.moving=false;
+    if(you.movedSinceArrive){you.movedSinceArrive=false; arriveCheck(you);}
+  }
+}
+function canStand(px,py,rad){
+  for(const [ox,oy] of [[-rad,-2],[rad,-2],[-rad,rad],[rad,rad]]){
+    const tx=Math.floor((px+ox)/T), ty=Math.floor((py+oy)/T);
+    if(!walk(tx,ty)) return false;
+    if(zoneAt(tx,ty)==="meeting"&&meetingLocked&&you.zone!=="meeting") return false;
+  }
+  return true;
+}
+
+/* ---------------- interactions ---------------- */
+function nearestCoworker(maxd){
+  let best=null,bd=1e9;
+  coworkers.forEach(c=>{
+    if(!c.present)return;
+    const d=Math.hypot(c.x-you.x,c.y-you.y);
+    if(d<bd){bd=d;best=c;}
+  });
+  return bd<=maxd*T?best:null;
+}
+function interact(){
+  if(dayOver) return;
+  const [tx,ty]=tileOf(you), z=zoneAt(tx,ty);
+  if(z==="door"){openKeyModal(); return;}
+  /* knock on meeting glass */
+  if(meetingLocked && nearGlassDoor()){knockMeeting(); return;}
+  const c=nearestCoworker(2.2);
+  if(c){openWaveMenu(c); return;}
+  if(z==="coffee"){bubble(you,"☕"); toast("You pour a fresh cup. Status: Free to chat."); return;}
+  if(z==="sofa"){openSofaModal(); return;}
+  bubble(you,"👋");
+}
+function nearGlassDoor(){
+  const [tx,ty]=tileOf(you); return Math.abs(tx-22)<=1&&Math.abs(ty-7)<=1;
+}
+function knockMeeting(){
+  bubble(you,"✊ knock");
+  toast("You knock on the meeting-room glass…");
+  setTimeout(()=>{
+    meetingLocked=false;
+    toast("Maya waves you in! The door slides open. 🚪");
+    const m=coworkers.find(c=>c.id==="maya"); if(m&&m.present)bubble(m,"come in!");
+  },1400);
+}
+function openWaveMenu(c){
+  showModal(`
+    <h3>${c.name} is nearby</h3>
+    <p>${c.name} is ${c.status.toLowerCase()} right now. Small gestures — easy to miss, easy to ignore. No pressure either way.</p>
+    <div class="choices">
+      <button class="choice" onclick="doWave('${c.id}')">👋 Wave <small>a no-response-needed hello</small></button>
+      <button class="choice" onclick="doInvite('${c.id}')">☕ Invite for a 5-minute coffee <small>they can quietly ignore it</small></button>
+      <button class="choice" onclick="doSitNearby('${c.id}')">🪑 Sit nearby <small>ambient company, no talking implied</small></button>
+    </div>
+    <div class="mrow"><button class="mbtn" onclick="closeModal()">never mind</button></div>`);
+}
+function doWave(id){
+  closeModal(); const c=coworkers.find(k=>k.id===id);
+  bubble(you,"👋"); blip(660);
+  setTimeout(()=>{if(c.present){bubble(c,"👋"); blip(880);}},700);
+}
+function doInvite(id){
+  closeModal(); const c=coworkers.find(k=>k.id===id);
+  bubble(you,"☕?");
+  setTimeout(()=>{
+    if(!c.present)return;
+    if(Math.random()<0.7 && !c.busyEvent){
+      bubble(c,"sure! ☕");
+      sendTo(c,25,10,()=>{c.sitting=false; setCw(c,"Free to chat","coffee");});
+      sendTo(you,24,10);
+      toast(c.name+" is meeting you at the coffee corner ☕");
+    } else {
+      bubble(c,"in a bit! 🙂");
+      toast(c.name+" can't right now — no hard feelings, the invite just fades.");
+    }
+  },800);
+}
+function doSitNearby(id){
+  closeModal(); const c=coworkers.find(k=>k.id===id);
+  const [ctx,cty]=tileOf(c);
+  sendTo(you,ctx,cty,()=>{toast("You're keeping "+c.name+" quiet company. 🫶");});
+}
+function noteAction(){
+  if(dayOver)return;
+  const [tx,ty]=tileOf(you);
+  const d=DESKS.find(dd=>Math.abs((dd.x+0.5)-(tx))<=1.6&&Math.abs(dd.y+1-ty)<=1.5);
+  if(!d){toast("Walk up to someone's desk to leave a note 📝"); return;}
+  const owner=coworkers.find(c=>c.desk===d);
+  if(d===PLAYER_DESK){readMyNotes(); return;}
+  const name=owner?owner.name:"the empty desk";
+  showModal(`
+    <h3>Leave a note on ${name==="the empty desk"?"this desk":name+"'s desk"}</h3>
+    <p>Short, asynchronous, no read receipt. It'll be waiting when they next sit down.</p>
+    <input type="text" id="noteInput" maxlength="80" placeholder="e.g. 'saw your launch — huge congrats!'">
+    <div class="mrow">
+      <button class="mbtn" onclick="closeModal()">cancel</button>
+      <button class="mbtn primary" onclick="sendNote('${owner?owner.id:""}')">leave note</button>
+    </div>`);
+  setTimeout(()=>{const i=document.getElementById('noteInput'); i&&i.focus();},50);
+}
+let pendingNotes={};
+function sendNote(id){
+  const v=(document.getElementById('noteInput')||{}).value||"";
+  closeModal();
+  if(!v.trim()){toast("(empty note — nothing left behind)"); return;}
+  if(id){pendingNotes[id]=v; toast("📝 Note tucked under "+coworkers.find(c=>c.id===id).name+"'s lamp.");}
+  else toast("📝 Note left on the empty desk. Maybe a future teammate will find it.");
+  blip(520);
+}
+let myNotes=[];
+function readMyNotes(){
+  if(!myNotes.length){toast("Your desk is tidy — no new notes."); return;}
+  const n=myNotes.shift();
+  showModal(`<h3>📝 A note on your desk</h3><p>“${n.text}”<br><br>— ${n.from}</p>
+    <div class="mrow"><button class="mbtn primary" onclick="closeModal()">🙂 keep it</button></div>`);
+}
+function deskNoteCheck(){
+  if(myNotes.length){toast("📝 There's a note on your desk — press N to read it."); }
+}
+
+/* coworkers greeting you when you share a zone */
+function maybeGreet(zone){
+  const c=coworkers.find(k=>k.present&&k.zone===zone);
+  if(c&&Math.random()<0.8) setTimeout(()=>bubble(c,["👋","hey!","o/"][Math.floor(Math.random()*3)]),600);
+}
+
+/* ---------------- sofa support mode ---------------- */
+let sofaChoiceMade=false;
+function openSofaModal(){
+  showModal(`
+    <h3>🛋️ Settling into the sofa</h3>
+    <p>The sofa is for lower-energy moments. Choose what kind of company you'd like — and exactly how much the room gets to know. You can always just say "taking it easy."</p>
+    <div class="labelrow">
+      <label><input type="radio" name="sofalabel" value="Taking it easy" checked> show "Taking it easy 🛋️"</label>
+      <label><input type="radio" name="sofalabel" value="Having a hard day"> show "Having a hard day 💛"</label>
+    </div>
+    <div class="choices">
+      <button class="choice" onclick="sofaPick('quiet')">🤫 Quiet company <small>people may sit nearby; nobody will talk</small></button>
+      <button class="choice" onclick="sofaPick('encourage')">💌 Open to encouragement <small>small notes and waves welcome</small></button>
+      <button class="choice" onclick="sofaPick('chat')">💬 Open to chat <small>someone might come say hi</small></button>
+    </div>
+    <div class="mrow"><button class="mbtn" onclick="sofaCancel()">actually, I'm fine</button></div>`);
+}
+function sofaLabel(){
+  const r=document.querySelector('input[name=sofalabel]:checked');
+  return r?r.value:"Taking it easy";
+}
+function sofaPick(mode){
+  const label=sofaLabel(); closeModal(); sofaChoiceMade=true;
+  setStatus(you,label+(label==="Taking it easy"?" 🛋️":" 💛"),"sofa");
+  you.sitting=true; you.face="right";
+  toast("Only your chosen label is visible — never a diagnosis, never broadcast.");
+  const helper=coworkers.find(c=>c.present&&!c.busyEvent&&c.zone==="desk");
+  if(!helper)return;
+  setTimeout(()=>{
+    if(!helper.present||you.zone!=="sofa")return;
+    if(mode==="quiet"){
+      sendTo(helper,3,14,()=>{helper.sitting=true; helper.face="right"; setCw(helper,"Keeping you company","sofa");
+        toast(helper.name+" came to sit with you. No words needed. 🫖");
+        setTimeout(()=>{ if(helper.present){returnToDesk(helper);} }, 12000);});
+    } else if(mode==="encourage"){
+      bubble(helper,"💌"); myNotes.push({from:helper.name,text:"rooting for you today. tea's on me tomorrow ☕"});
+      toast(helper.name+" sent a little encouragement — a note is waiting at your desk.");
+    } else {
+      sendTo(helper,3,12,()=>{bubble(helper,"hey 🙂"); setCw(helper,"Chatting on the sofa","sofa");
+        setTimeout(()=>{ if(helper.present){returnToDesk(helper);} }, 10000);});
+    }
+  },1800);
+}
+function sofaCancel(){closeModal(); you.sitting=false; setStatus(you,"Wandering",null);}
+
+/* ---------------- brass key / end of day ---------------- */
+function openKeyModal(){
+  showModal(`
+    <h3>🔑 Lock up for today?</h3>
+    <p>The brass key ends your workday: your avatar heads out, your desk lamp switches off, and workday pings go quiet until tomorrow. A real ending, not a fade-out.</p>
+    <div class="mrow">
+      <button class="mbtn" onclick="closeModal()">not yet</button>
+      <button class="mbtn primary" onclick="lockUp()">🔑 lock up</button>
+    </div>`);
+}
+function lockUp(){
+  closeModal(); dayOver=true;
+  setStatus(you,"Finished for the day","door");
+  bubble(you,"🔑");
+  toast("You take the brass key off the hook…");
+  sendToRaw(you,8,15,()=>{
+    leftOffice=true;
+    setTimeout(showEndScreen,900);
+  });
+}
+function sendToRaw(ch,tx,ty,cb){ // ignores dayOver guard
+  const [sx,sy]=tileOf(ch); const p=findPath(sx,sy,tx,ty);
+  if(!p){cb&&cb();return;}
+  ch.path=p.map(pt=>[pt[0]*T+T/2,pt[1]*T+T/2]); ch.onArrive=cb; ch.sitting=false;
+}
+function showEndScreen(){
+  const stayed=coworkers.filter(c=>c.present).map(c=>c.name);
+  showModal(`
+    <h3>🌙 The office is locked up</h3>
+    <p>Lamp off. Key on its hook. Notifications muted until you arrive tomorrow.<br><br>
+    ${stayed.length? stayed.join(", ")+(stayed.length>1?" are":" is")+" still inside — the office keeps living without you, and that's the point." : "You were the last one out. The room sleeps."}</p>
+    <div class="mrow">
+      <button class="mbtn primary" onclick="newDay()">☀️ start a new day</button>
+    </div>`,true);
+}
+function newDay(){ location.reload(); }
+
+/* ---------------- coworker AI ---------------- */
+function setCw(c,st,zone){c.status=st; c.zone=zone; syncUI();}
+function returnToDesk(c){
+  c.busyEvent=false;
+  sendTo(c,c.desk.x,c.desk.y+1,()=>{c.sitting=true;c.face="up";setCw(c,"Focusing","desk");
+    if(pendingNotes[c.id]){bubble(c,"📝 🙂");
+      toast(c.name+" found your note and smiled.");
+      delete pendingNotes[c.id];
+      if(Math.random()<0.9)setTimeout(()=>{myNotes.push({from:c.name,text:"got your note — made my day. thank you!"});
+        toast("📝 "+c.name+" left a note back on your desk.");},6000);
+    }});
+}
+function runSchedules(){
+  coworkers.forEach(c=>{
+    if(c.schedIdx>=c.sched.length)return;
+    const ev=c.sched[c.schedIdx];
+    if(gmin<ev.t)return;
+    c.schedIdx++;
+    if(ev.do==="arrive"){
+      c.present=true; c.x=8*T+T/2; c.y=15*T+T/2; c.sitting=false;
+      setCw(c,"Arriving","door");
+      toast("☀️ "+c.name+" just came in.");
+      sendTo(c,c.desk.x,c.desk.y+1,()=>{c.sitting=true;c.face="up";setCw(c,"Focusing","desk");});
+    }
+    if(!c.present)return;
+    if(ev.do==="coffee"){
+      c.busyEvent=true;
+      const spots=[[24,9],[25,9],[26,9],[24,10],[25,10]];
+      const s=spots[Math.floor(Math.random()*spots.length)];
+      sendTo(c,s[0],s[1],()=>{setCw(c,"Free to chat","coffee");
+        if(you.zone==="coffee")setTimeout(()=>bubble(c,"👋"),500);});
+      setTimeout(()=>{if(c.present&&c.zone==="coffee")returnToDesk(c);}, durMs(ev.dur));
+    }
+    if(ev.do==="meeting"){
+      c.busyEvent=true; meetingLocked=true;
+      sendTo(c,20+Math.floor(Math.random()*3),4,()=>{setCw(c,"In a meeting","meeting");});
+      toast("📋 "+c.name+" ducked into the meeting room. (It's closed — you can knock.)");
+      setTimeout(()=>{meetingLocked=false; if(c.present)returnToDesk(c);}, durMs(ev.dur));
+    }
+    if(ev.do==="lunch"){
+      c.busyEvent=true;
+      const seats=[[11,9],[12,9],[13,9],[14,9],[11,12],[12,12],[13,12],[14,12]];
+      const s=seats[Math.floor(Math.random()*seats.length)];
+      sendTo(c,s[0],s[1],()=>{c.sitting=true;c.face=s[1]===9?"down":"up";setCw(c,"Eating lunch","lunch");
+        if(you.zone==="lunch")setTimeout(()=>bubble(c,"🍜"),500);});
+      setTimeout(()=>{if(c.present&&c.zone==="lunch")returnToDesk(c);}, durMs(ev.dur));
+    }
+    if(ev.do==="walkloop"){
+      c.busyEvent=true;
+      sendTo(c,29,8,()=>{setCw(c,"Taking a walk","garden");
+        sendTo(c,34,17,()=>{sendTo(c,29,17,()=>{sendTo(c,29,8,()=>{returnToDesk(c);});});});});
+    }
+    if(ev.do==="sofa"){
+      c.busyEvent=true;
+      sendTo(c,2,12+Math.floor(Math.random()*3),()=>{c.sitting=true;c.face="right";setCw(c,"Taking it easy","sofa");});
+      setTimeout(()=>{if(c.present&&c.zone==="sofa")returnToDesk(c);}, durMs(ev.dur));
+    }
+    if(ev.do==="leave"){
+      c.busyEvent=true;
+      setCw(c,"Heading out","door");
+      sendTo(c,8,14,()=>{bubble(c,"🔑 bye!");
+        setTimeout(()=>{c.present=false; setCw(c,"Finished for the day",null); c.sitting=false;
+          toast("🌙 "+c.name+" locked up and headed home.");},900);});
+    }
+  });
+}
+
+/* ---------------- time modes: real clock vs 5-minute demo day ---------------- */
+function resetCoworkers(){
+  modeEpoch++;
+  meetingLocked=false;
+  coworkers.forEach((c,i)=>{
+    c.present=false; c.status="Not in yet"; c.zone=null; c.sitting=false;
+    c.path=[]; c.onArrive=null; c.busyEvent=false;
+    c.x=c.desk.x*T+T/2; c.y=(c.desk.y+1)*T+T/2;
+    c.sched=buildSchedule(c,i); c.schedIdx=0;
+  });
+}
+/* silently fast-forward each coworker to where they'd be at the current clock time */
+function catchUp(){
+  const ep=modeEpoch;
+  coworkers.forEach(c=>{
+    let i=0;
+    for(; i<c.sched.length; i++){
+      const ev=c.sched[i];
+      if(gmin<ev.t) break;
+      if(ev.do==="arrive"){c.present=true; c.sitting=true; c.face="up"; c.status="Focusing"; c.zone="desk";}
+      if(!c.present) continue;
+      if(ev.do==="leave"){c.present=false; c.status="Finished for the day"; c.zone=null; c.sitting=false; continue;}
+      const active = ev.dur && gmin < ev.t+ev.dur;
+      if(!active) continue;
+      const remain = durMs(ev.t+ev.dur-gmin);
+      c.busyEvent=true;
+      if(ev.do==="coffee"){
+        const s=[[24,9],[25,9],[26,9]][Math.floor(Math.random()*3)];
+        c.x=s[0]*T+T/2; c.y=s[1]*T+T/2; c.sitting=false; setCw(c,"Free to chat","coffee");
+        setTimeout(()=>{if(ep===modeEpoch&&c.present&&c.zone==="coffee")returnToDesk(c);},remain);
+      } else if(ev.do==="meeting"){
+        meetingLocked=true;
+        c.x=(20+Math.floor(Math.random()*3))*T+T/2; c.y=4*T+T/2; c.sitting=false; setCw(c,"In a meeting","meeting");
+        setTimeout(()=>{if(ep!==modeEpoch)return; meetingLocked=false; if(c.present)returnToDesk(c);},remain);
+      } else if(ev.do==="lunch"){
+        const s=[[11,9],[12,9],[13,9],[14,9],[11,12],[12,12]][Math.floor(Math.random()*6)];
+        c.x=s[0]*T+T/2; c.y=s[1]*T+T/2; c.sitting=true; c.face=s[1]===9?"down":"up"; setCw(c,"Eating lunch","lunch");
+        setTimeout(()=>{if(ep===modeEpoch&&c.present&&c.zone==="lunch")returnToDesk(c);},remain);
+      } else if(ev.do==="sofa"){
+        c.x=2*T+T/2; c.y=(12+Math.floor(Math.random()*3))*T+T/2; c.sitting=true; c.face="right"; setCw(c,"Taking it easy","sofa");
+        setTimeout(()=>{if(ep===modeEpoch&&c.present&&c.zone==="sofa")returnToDesk(c);},remain);
+      } else if(ev.do==="walkloop"){
+        c.x=29*T+T/2; c.y=8*T+T/2; c.sitting=false; setCw(c,"Taking a walk","garden");
+        sendTo(c,34,17,()=>{sendTo(c,29,17,()=>{sendTo(c,29,8,()=>{returnToDesk(c);});});});
+      }
+    }
+    c.schedIdx=i;
+  });
+  syncUI();
+}
+function setTimeMode(real){
+  realTime=real;
+  resetCoworkers();
+  if(real){ gmin=nowMin(); catchUp(); }
+  else { gmin=8*60+56; }
+  const btn=document.getElementById('timeBtn');
+  btn.textContent=real?"🕘 real time":"⏩ demo day";
+  btn.classList.toggle('on',real);
+  syncUI();
+}
+document.getElementById('timeBtn').onclick=()=>{
+  if(dayOver){toast("You've locked up — start a new day first ☀️"); return;}
+  setTimeMode(!realTime);
+  toast(realTime
+    ? "🕘 Real time: the office follows your actual clock. Coworkers keep 9-to-5 rhythms."
+    : "⏩ Demo day: a full 9-to-5 passes in about five minutes.");
+};
+
+/* stale presence → away (P-07) */
+let lastActive=performance.now();
+["keydown","mousemove","click"].forEach(ev=>window.addEventListener(ev,()=>lastActive=performance.now()));
+function staleCheck(){
+  if(dayOver)return;
+  const idleSec=(performance.now()-lastActive)/1000;
+  if(idleSec>75&&you.status!=="Away"&&!you.override){
+    setStatus(you,"Away",null);
+    toast("You went quiet, so your avatar shifted to a neutral away pose. No false availability.");
+  }
+}
+
+/* ---------------- bubbles / toasts / sound ---------------- */
+function bubble(ch,text){ch.bubble=text; ch.bubbleT=2.6;}
+function toast(msg){
+  const t=document.createElement('div'); t.className='toast'; t.innerHTML=msg;
+  document.getElementById('toasts').appendChild(t);
+  setTimeout(()=>{t.style.opacity="0"; t.style.transition="opacity .4s";},3800);
+  setTimeout(()=>t.remove(),4300);
+}
+function hint(html){document.getElementById('ctxhint').innerHTML=html;}
+let AC=null;
+function blip(f){
+  if(!soundOn)return;
+  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type="square"; o.frequency.value=f; g.gain.value=0.03;
+  o.connect(g); g.connect(AC.destination); o.start();
+  g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+0.15);
+  o.stop(AC.currentTime+0.16);
+}
+
+/* ---------------- modal plumbing ---------------- */
+const overlay=document.getElementById('overlay'), modalbox=document.getElementById('modalbox');
+let modalLockedOpen=false;
+function showModal(html,locked){modalbox.innerHTML=html; overlay.classList.add('show'); modalLockedOpen=!!locked;}
+function closeModal(){if(modalLockedOpen)return; overlay.classList.remove('show');}
+overlay.addEventListener('click',e=>{if(e.target===overlay)closeModal();});
+
+/* ---------------- UI sync ---------------- */
+const rosterEl=document.getElementById('roster');
+function statusEmoji(s){
+  if(!s)return "·";
+  if(s.startsWith("Focusing"))return "🖥️";
+  if(s.includes("chat"))return "☕";
+  if(s.includes("meeting"))return "📋";
+  if(s.includes("lunch"))return "🍜";
+  if(s.includes("easy")||s.includes("hard day")||s.includes("company")||s.includes("sofa"))return "🛋️";
+  if(s.includes("walk"))return "🌿";
+  if(s.includes("Finished")||s.includes("Heading"))return "🔑";
+  if(s==="Away")return "💤";
+  return "·";
+}
+function syncUI(){
+  document.getElementById('mystatustext').textContent=(you.override||you.status);
+  rosterEl.innerHTML="";
+  everyone.forEach(c=>{
+    const div=document.createElement('div');
+    div.className="member"+(c===you?" you":"")+((!c.present&&c!==you)||c.status==="Away"?" away":"");
+    const st=c===you?(you.override||you.status):c.status;
+    div.innerHTML=`<div class="face" style="background:${c.pal.tag}">${c.name[0]}</div>
+      <div class="minfo"><div class="mname">${c.name}${c===you?" (you)":""}</div>
+      <div class="mstat">${statusEmoji(st)} ${st}</div></div>`;
+    rosterEl.appendChild(div);
+  });
+}
+/* zone menu */
+const zm=document.getElementById('zonemenu');
+Object.keys(ZONES).forEach(id=>{
+  const z=ZONES[id], b=document.createElement('button');
+  b.className="zbtn"; b.innerHTML=`<b>${z.emoji} ${z.name}</b><small>key ${z.key} · ${z.status}</small>`;
+  b.onclick=()=>travelTo(id);
+  zm.appendChild(b);
+});
+/* override select (P-06: movement is never the only way) */
+document.getElementById('overrideSel').addEventListener('change',e=>{
+  if(!e.target.value)return;
+  you.override=e.target.value; syncUI();
+  toast("✎ Status manually set to “"+e.target.value+"” — movement never has the final word.");
+  e.target.value="";
+});
+document.getElementById('soundBtn').onclick=function(){
+  soundOn=!soundOn; this.textContent=soundOn?"🔊 sound":"🔇 sound"; this.classList.toggle('on',soundOn);
+  if(soundOn)blip(660);
+};
+document.getElementById('motionBtn').onclick=function(){
+  reducedMotion=!reducedMotion;
+  this.textContent=reducedMotion?"🐢 motion: reduced":"🏃 motion: full";
+  this.classList.toggle('on',reducedMotion);
+  toast(reducedMotion?"Reduced motion: click-travel now places you instantly.":"Full motion restored.");
+};
+document.getElementById('helpBtn').onclick=showHelp;
+function showHelp(){
+  showModal(`
+    <h3>Welcome to Tiny Office 🏠</h3>
+    <p><b style="color:var(--ink)">Where your avatar is tells the room what you're doing.</b> Walk somewhere and your status follows — desk means focus, coffee means open to chat, sofa means gentle support, the brass key ends the day.</p>
+    <ul class="keylist">
+      <li><kbd>W A S D</kbd> / <kbd>←↑↓→</kbd> — walk around</li>
+      <li>🖱 click any floor tile — your avatar walks there</li>
+      <li><kbd>1</kbd>–<kbd>7</kbd> — travel straight to a zone</li>
+      <li><kbd>E</kbd> — wave / invite / knock / use the brass key</li>
+      <li><kbd>N</kbd> — leave a note on a desk (or read yours)</li>
+      <li><kbd>H</kbd> — toggle headphones (do-not-disturb) at your desk</li>
+    </ul>
+    <p>The clock follows <b style="color:var(--ink)">your real time</b>. Your five coworkers keep 9-to-5 rhythms: they arrive around 9, get coffee, hold an 11:00 stand-up, eat lunch at noon, wander in the afternoon, and lock up around 5 — and if you open the office mid-day, they're already where they'd naturally be. Prefer to watch a whole day in ~5 minutes? Hit <b style="color:var(--ink)">⏩ demo day</b> up top.</p>
+    <div class="mrow"><button class="mbtn primary" onclick="closeModal()">let's go →</button></div>`);
+}
+
+/* =====================================================================
+   RENDERING — chunky programmatic pixel art
+===================================================================== */
+function px(x,y,w,h,col){cx.fillStyle=col; cx.fillRect(Math.round(x),Math.round(y),w,h);}
+
+const FLOORCOLS=["#c9a06a","#c2985f"], FLOORLINE="#a5794a";
+function drawTile(tx,ty){
+  const k=kind[ty][tx], X=tx*T, Y=ty*T;
+  if(k===K.FLOOR){
+    px(X,Y,T,T,FLOORCOLS[(tx+ty)%2]);
+    px(X,Y,T,1,FLOORLINE); px(X,Y,1,T,FLOORLINE);
+  } else if(k===K.WALL){
+    px(X,Y,T,T,"#6b5a7a");
+    px(X,Y,T,6,"#7d6b8f");
+    px(X,Y+T-4,T,4,"#514361");
+    if(ty===0&&tx>1&&tx<26&&tx%5===2){ /* windows on top wall */
+      px(X+4,Y+4,T-8,T-10,"#9fd8e8"); px(X+4,Y+4,T-8,3,"#c8ecf6");
+      px(X+10,Y+4,2,T-10,"#514361");
+    }
+  } else if(k===K.GLASS){
+    px(X,Y,T,T,"#bfe6ee"); px(X,Y,T,3,"#e2f6fa"); px(X,Y+T-3,T,3,"#8fb9c4");
+    px(X+2,Y+3,3,T-6,"#ffffff55");
+  } else if(k===K.GRASS){
+    px(X,Y,T,T,(tx*7+ty*13)%3?"#69a35c":"#5f9852");
+    if((tx*31+ty*17)%5===0)px(X+6,Y+9,3,3,"#7ab86a");
+    if((tx*13+ty*29)%7===0)px(X+15,Y+15,3,3,"#578b4b");
+  } else if(k===K.PATH){
+    px(X,Y,T,T,"#d8c49a"); px(X+3,Y+4,4,3,"#c4ae82"); px(X+14,Y+13,5,3,"#c4ae82");
+  } else if(k===K.FENCE){
+    px(X,Y,T,T,"#69a35c");
+    px(X+2,Y+6,4,T-8,"#8a6540"); px(X+T-6,Y+6,4,T-8,"#8a6540");
+    px(X,Y+9,T,4,"#a07a4e");
+  } else if(k===K.RUG){
+    px(X,Y,T,T,"#b8563f"); px(X+2,Y+2,T-4,T-4,"#c96a50");
+    if((tx+ty)%2)px(X+8,Y+8,8,8,"#e0916f");
+  } else if(k===K.MAT){
+    px(X,Y,T,T,"#8a6540"); px(X+3,Y+3,T-6,T-6,"#a07a4e");
+  }
+}
+
+function drawDesk(d,lampOn,occupied){
+  const X=d.x*T, Y=d.y*T;
+  px(X+1,Y+4,T*2-2,T-8,"#8a5c34");                 // desktop
+  px(X+1,Y+4,T*2-2,4,"#a5713f");                   // top edge
+  px(X+2,Y+T-5,4,4,"#6b4527"); px(X+T*2-7,Y+T-5,4,4,"#6b4527"); // legs
+  /* monitor */
+  px(X+5,Y-3,14,11,"#2b2b33"); px(X+7,Y-1,10,7,occupied?"#9fd8ff":"#4a4a55");
+  if(occupied){px(X+8,Y+1,4,1,"#fff"); px(X+8,Y+3,6,1,"#cde");}
+  px(X+10,Y+8,4,3,"#2b2b33");
+  /* lamp */
+  px(X+T+9,Y+2,3,8,"#444"); px(X+T+6,Y,8,4,lampOn?"#ffd76e":"#666");
+  if(lampOn){cx.fillStyle="rgba(255,215,110,0.25)"; cx.beginPath();
+    cx.arc(X+T+10,Y+6,14,0,7); cx.fill();}
+}
+function drawMeetingTable(){
+  const X=20*T,Y=2*T;
+  px(X,Y+2,5*T,2*T-6,"#7a4f2e"); px(X,Y+2,5*T,5,"#96633a");
+  px(X+8,Y+10,T-6,8,"#e8e4d8"); px(X+2*T+4,Y+10,T-6,8,"#e8e4d8"); // papers
+  px(X+3*T+6,Y+12,10,6,"#c96a50");
+  /* laptop + conference speaker */
+  px(X+T+8,Y+8,12,9,"#39414f"); px(X+T+10,Y+10,8,5,"#9fd8ff");
+  px(X+4*T-6,Y+2*T-16,10,6,"#22262e"); px(X+4*T-3,Y+2*T-14,4,2,"#7ee0a3");
+}
+function drawWhiteboard(){
+  /* whiteboard on the meeting-room back wall */
+  const X=20*T+2, Y=3;
+  px(X-2,Y-2,4*T,T-2,"#8a6540");                    // frame
+  px(X,Y,4*T-4,T-6,"#f2efe6");                      // board
+  /* marker scribbles: a plan, a chart going up, a circled TODO */
+  px(X+4,Y+4,26,2,"#3a4f8c"); px(X+4,Y+8,20,2,"#3a4f8c");
+  px(X+4,Y+12,14,2,"#c0392b");
+  const gx=X+40;
+  px(gx,Y+14,22,1,"#555"); px(gx,Y+2,1,13,"#555");   // axes
+  px(gx+3,Y+11,3,3,"#2e8b57"); px(gx+8,Y+8,3,3,"#2e8b57"); px(gx+13,Y+5,3,3,"#2e8b57"); px(gx+18,Y+2,3,3,"#2e8b57");
+  px(X+72,Y+4,12,2,"#c0392b"); px(X+72,Y+8,9,2,"#c0392b");
+  /* marker tray with markers */
+  px(X,Y+T-6,4*T-4,3,"#b9b4a4");
+  px(X+6,Y+T-8,7,2,"#c0392b"); px(X+16,Y+T-8,7,2,"#3a4f8c"); px(X+26,Y+T-8,7,2,"#2e8b57");
+}
+/* sliding glass door for the meeting room, at the (22,6) gap */
+let doorAnim=0; // 0 = closed, 1 = fully open
+function updateDoor(dt){
+  const dx=22.5*T, dy=6.5*T;
+  let want=0;
+  for(const c of everyone){
+    if(c!==you&&!c.present)continue;
+    if(c===you&&leftOffice)continue;
+    if(Math.hypot(c.x-dx,c.y-dy)<1.8*T){
+      if(c===you&&meetingLocked)continue;   // stays shut in your face when the meeting is closed
+      want=1; break;
+    }
+  }
+  doorAnim+=(want-doorAnim)*Math.min(dt*7,1);
+}
+function drawMeetingDoor(){
+  const X=22*T, Y=6*T;
+  /* door frame posts */
+  px(X-3,Y,3,T,"#4a3d5c"); px(X+T,Y,3,T,"#4a3d5c");
+  /* sliding glass panel: retracts left into the wall as doorAnim → 1 */
+  const w=Math.round(T*(1-doorAnim*0.92));
+  if(w>2){
+    px(X,Y+2,w,T-4,"#bfe6ee");
+    px(X,Y+2,w,3,"#e2f6fa");
+    px(X+2,Y+6,Math.max(2,w-6),2,"#ffffff77");
+    px(X+Math.max(0,w-4),Y+8,3,8,"#8fb9c4");        // handle
+  }
+}
+function drawCounter(){
+  const X=24*T,Y=8*T;
+  /* counter body with woodgrain + kickboard */
+  px(X,Y+3,3*T,T-4,"#7a4f2e"); px(X,Y+3,3*T,4,"#96633a");
+  px(X,Y+T-4,3*T,3,"#5c3a20");
+  px(X+6,Y+10,2*T+8,2,"#6b4527");
+  /* mug shelf on the wall above */
+  px(X+2,Y-16,3*T-6,4,"#8a5c34");
+  const mugcols=["#e05a4e","#6db3f2","#f0e18a","#7ab86a","#c9b2f0"];
+  for(let i=0;i<5;i++){px(X+6+i*12,Y-12,7,7,mugcols[i]); px(X+6+i*12+7,Y-10,2,3,mugcols[i]);}
+  /* espresso machine */
+  px(X+6,Y-8,18,16,"#39414f"); px(X+6,Y-8,18,3,"#4d5a6e");
+  px(X+10,Y-4,10,5,"#22262e");                       // group head
+  px(X+8,Y+2,3,3,"#e05a4e");                         // power light
+  px(X+19,Y+2,3,3,"#7ee0a3");
+  px(X+12,Y+3,6,4,"#d8b23c");                        // brass spout
+  /* carafe of fresh coffee under the spout */
+  px(X+12,Y+8,7,6,"#c8ecf6"); px(X+13,Y+10,5,4,"#4a2c17");
+  /* pastry plate: two croissants */
+  px(X+2*T+2,Y-3,18,4,"#e8e4d8");
+  px(X+2*T+4,Y-8,6,5,"#d8a04c"); px(X+2*T+5,Y-7,4,2,"#b97f34");
+  px(X+2*T+11,Y-8,6,5,"#d8a04c"); px(X+2*T+12,Y-6,4,2,"#b97f34");
+  /* filled mug steaming on the counter edge */
+  px(X+2,Y+4,7,6,"#e05a4e"); px(X+3,Y+4,5,2,"#4a2c17"); px(X+9,Y+6,2,3,"#e05a4e");
+  /* steam (machine + mug) */
+  const s=Math.floor(anim*3)%3;
+  px(X+14,Y-13-s,2,2,"#ffffff99"); px(X+17,Y-17+s,2,2,"#ffffff66");
+  px(X+4,Y-2-s,2,2,"#ffffff88"); px(X+7,Y-5+s,2,2,"#ffffff55");
+}
+/* recognizable pixel meals, ~14px wide */
+function drawMeal(meal,fx,fy,s3){
+  if(meal==="ramen"){
+    px(fx,fy+1,13,7,"#f2efe6"); px(fx+1,fy,11,2,"#e8e4d8");          // bowl
+    px(fx+1,fy+2,11,4,"#6b4527");                                    // broth
+    px(fx+2,fy+2,2,3,"#f0d060"); px(fx+5,fy+3,2,3,"#f0d060"); px(fx+8,fy+2,2,3,"#f0d060"); // noodles
+    px(fx+4,fy+2,3,1,"#e05a4e"); px(fx+9,fy+3,2,2,"#7ab86a");        // naruto + scallion
+    px(fx+13,fy-4,1,7,"#8a6540"); px(fx+15,fy-4,1,7,"#8a6540");      // chopsticks
+    px(fx+3,fy-3-s3,2,2,"#ffffffaa"); px(fx+7,fy-5+s3,2,2,"#ffffff66"); // steam
+  } else if(meal==="pizza"){
+    px(fx-1,fy+1,16,7,"#e8e4d8");                                    // plate
+    px(fx+1,fy+2,12,2,"#c98a3c");                                    // crust edge
+    px(fx+2,fy+4,10,3,"#f0c050");                                    // cheese
+    px(fx+3,fy+4,2,2,"#d84838"); px(fx+8,fy+5,2,2,"#d84838");        // pepperoni
+    px(fx+6,fy+4,1,3,"#f0c050");
+  } else if(meal==="salad"){
+    px(fx,fy+2,13,6,"#e8e4d8"); px(fx+1,fy+1,11,2,"#d8d3c4");        // bowl
+    px(fx+1,fy+1,3,3,"#5fa851"); px(fx+5,fy,4,3,"#7ab86a"); px(fx+9,fy+1,3,3,"#4e8c42"); // greens
+    px(fx+3,fy+3,2,2,"#e05a4e"); px(fx+8,fy+3,2,2,"#e05a4e");        // tomatoes
+    px(fx+6,fy+2,2,2,"#f0e18a");                                     // corn
+    px(fx+14,fy+1,2,6,"#b9b4a4");                                    // fork
+  } else if(meal==="sandwich"){
+    px(fx-1,fy+2,16,6,"#e8e4d8");                                    // plate
+    px(fx+1,fy,11,2,"#d8a04c");                                      // top bread
+    px(fx+1,fy+2,11,1,"#7ab86a");                                    // lettuce
+    px(fx+1,fy+3,11,1,"#e88fb8");                                    // ham
+    px(fx+1,fy+4,11,1,"#f0d060");                                    // cheese
+    px(fx+1,fy+5,11,2,"#c08c44");                                    // bottom bread
+    px(fx+13,fy,2,3,"#8a6540");                                      // toothpick
+  } else if(meal==="bento"){
+    px(fx,fy,15,8,"#4a3844"); px(fx+1,fy+1,13,6,"#5d4655");          // box
+    px(fx+2,fy+2,5,4,"#f2efe6"); px(fx+3,fy+2,2,1,"#2b2b33");        // rice + sesame
+    px(fx+8,fy+2,5,2,"#f08c5a");                                     // salmon
+    px(fx+8,fy+5,5,1,"#7ab86a");                                     // greens
+    px(fx+3,fy-3-s3,2,2,"#ffffff77");                                // steam
+  } else { /* curry */
+    px(fx-1,fy+1,17,7,"#e8e4d8");                                    // plate
+    px(fx+1,fy+2,6,5,"#f2efe6");                                     // rice
+    px(fx+8,fy+2,6,5,"#8a5a2a"); px(fx+9,fy+3,2,2,"#a5713f");        // curry + chunks
+    px(fx+16,fy+1,2,6,"#b9b4a4");                                    // spoon
+    px(fx+9,fy-3-s3,2,2,"#ffffff88");                                // steam
+  }
+}
+const MEALS=["ramen","pizza","salad","sandwich","bento","curry"];
+function mealFor(ch){return MEALS[(ch.name.charCodeAt(0)+ch.name.length)%MEALS.length];}
+function drawLunchTable(){
+  const X=11*T,Y=10*T;
+  px(X,Y+2,4*T,2*T-6,"#96633a"); px(X,Y+2,4*T,5,"#b07a45");
+  px(X,Y+2*T-7,4*T,3,"#7a4f2e");
+  /* red-checked runner down the middle */
+  for(let i=0;i<8;i++)px(X+4+i*11,Y+16,8,10,i%2?"#c96a50":"#e0916f");
+  /* --- shared spread down the middle --- */
+  /* open pizza box with remaining slices */
+  px(X+4,Y+15,22,13,"#c9a06a"); px(X+5,Y+16,20,11,"#d8b884");        // box
+  px(X+7,Y+17,16,9,"#f0c050");                                       // pizza
+  px(X+7,Y+17,16,2,"#c98a3c");                                       // crust
+  px(X+9,Y+20,2,2,"#d84838"); px(X+14,Y+21,2,2,"#d84838"); px(X+19,Y+19,2,2,"#d84838");
+  px(X+15,Y+23,8,4,"#d8b884");                                       // missing slice
+  /* juice pitcher + two glasses */
+  px(X+2*T+8,Y+14,8,12,"#f0a040"); px(X+2*T+7,Y+13,10,2,"#c8ecf6");  // pitcher
+  px(X+2*T+16,Y+17,3,5,"#f0a040");                                   // handle
+  px(X+2*T+22,Y+18,5,8,"#c8ecf6"); px(X+2*T+23,Y+21,3,4,"#f0a040");  // glass 1
+  px(X+3*T+6,Y+18,5,8,"#c8ecf6"); px(X+3*T+7,Y+21,3,4,"#f0a040");    // glass 2
+  /* small fruit bowl */
+  px(X+3*T+14,Y+16,9,5,"#8c4a5e");
+  px(X+3*T+15,Y+14,3,3,"#e05a4e"); px(X+3*T+18,Y+13,3,3,"#7ab86a"); px(X+3*T+20,Y+15,2,2,"#f0e18a");
+  /* salt & pepper */
+  px(X+2,Y+30,3,5,"#f2efe6"); px(X+6,Y+30,3,5,"#2b2b33");
+  /* --- place settings: plate, utensil, and a little glass each --- */
+  const seatX=[11,12,13,14];
+  seatX.forEach(sx=>{
+    px(sx*T+7,Y+3,10,4,"#e8e4d8"); px(sx*T+18,Y+2,2,6,"#b9b4a4"); px(sx*T+3,Y+2,3,5,"#c8ecf6");
+    px(sx*T+7,Y+2*T-9,10,4,"#e8e4d8"); px(sx*T+4,Y+2*T-10,2,6,"#b9b4a4"); px(sx*T+18,Y+2*T-10,3,5,"#c8ecf6");
+  });
+  /* --- everyone eating gets their own recognizable meal --- */
+  const s3=Math.floor(anim*3)%3;
+  everyone.forEach(c=>{
+    if(c.zone!=="lunch"||!c.sitting)return;
+    if(c!==you&&!c.present)return;
+    const tx=Math.floor(c.x/T), ty=Math.floor(c.y/T);
+    if(tx<11||tx>14)return;
+    const fy=(ty===9)? Y+3 : Y+2*T-16;                 // near their edge of the table
+    const fx=tx*T+5+(ty===9?0:8);                      // bottom diners: offset so the meal isn't hidden behind them
+    drawMeal(mealFor(c),fx,fy,s3);
+  });
+}
+function drawSofa(){
+  const X=1*T,Y=12*T;
+  px(X,Y-4,8,3*T+4,"#8c4a5e");            // back
+  px(X+2,Y-2,4,3*T,"#a75b72");
+  px(X+8,Y+2,10,3*T-6,"#a75b72");         // seat cushions
+  for(let i=0;i<3;i++)px(X+8,Y+4+i*T,10,2,"#8c4a5e");
+  /* blanket */
+  px(X+8,Y+6,10,8,"#f0e18a");
+  /* side table + tea */
+  px(4*T+2,Y+2*T+2,14,10,"#7a4f2e"); px(4*T+6,Y+2*T-2,5,5,"#e8e4d8");
+}
+function drawPlant(pxy){
+  const X=pxy[0]*T,Y=pxy[1]*T;
+  px(X+7,Y+12,10,9,"#b8563f"); px(X+9,Y+14,6,5,"#8f4130");
+  px(X+5,Y+2,6,7,"#4e8c42"); px(X+12,Y+1,7,8,"#5fa851"); px(X+9,Y+6,7,7,"#3f7a36");
+}
+function drawTree(pxy){
+  const X=pxy[0]*T,Y=pxy[1]*T;
+  px(X+9,Y+8,6,14,"#7a4f2e");
+  px(X-4,Y-10,T+10,16,"#3f7a36"); px(X,Y-16,T-4,12,"#4e8c42"); px(X+2,Y-6,T-2,10,"#5fa851");
+}
+function drawBench(){
+  const X=BENCH.x*T,Y=BENCH.y*T;
+  px(X-2,Y+6,T+6,6,"#8a6540"); px(X-2,Y+12,4,8,"#6b4527"); px(X+T,Y+12,4,8,"#6b4527");
+}
+function drawBookshelf(){
+  const X=1*T,Y=9*T;
+  px(X+2,Y-6,T-4,T+4,"#6b4527");
+  px(X+4,Y-4,4,7,"#e05a4e"); px(X+9,Y-4,4,7,"#6db3f2"); px(X+14,Y-4,3,7,"#f0e18a");
+  px(X+4,Y+6,5,7,"#7ab86a"); px(X+10,Y+6,4,7,"#c9b2f0");
+}
+function drawDoorArt(){
+  /* front door frame + brass key hook */
+  const X=8*T, Y=15*T;
+  px(X-4,Y,3,T,"#3c3040"); px(X+T+1,Y,3,T,"#3c3040");
+  if(!leftOffice){ /* key on hook beside the door */
+    px(X-9,Y+4,2,5,"#d8b23c"); px(X-11,Y+3,6,4,"#d8b23c"); px(X-8,Y+9,3,2,"#d8b23c");
+  }
+  /* garden door frame */
+  px(27*T,8*T-3,T,3,"#3c3040"); px(27*T,9*T,T,3,"#3c3040");
+}
+function drawMeetingSign(){
+  const X=22*T, Y=6*T;
+  if(meetingLocked){
+    px(X+5,Y+5,14,14,"#e05a4e");
+    px(X+8,Y+10,8,6,"#fff");                        // lock body
+    px(X+9,Y+7,2,4,"#fff"); px(X+13,Y+7,2,4,"#fff"); // shackle
+  }
+}
+
+/* ---------- people ---------- */
+function drawPerson(ch){
+  if(!ch.present&&ch!==you)return;
+  if(ch===you&&leftOffice)return;
+  const bob=(!reducedMotion&&ch.moving)?Math.floor(ch.frame)%2*2:0;
+  const X=ch.x-3.5*U, Y=ch.y-10*U+bob - (ch.sitting?-(2*U):0);
+  const p=ch.pal;
+  /* shadow */
+  cx.fillStyle="rgba(0,0,0,.22)"; cx.beginPath();
+  cx.ellipse(ch.x,ch.y+2,8,3.5,0,0,7); cx.fill();
+  /* legs */
+  if(!ch.sitting){
+    const lf=(!reducedMotion&&ch.moving)?(Math.floor(ch.frame)%2):0;
+    px(X+1.5*U,Y+8*U+(lf?U:0),2*U,3*U-(lf?U:0),p.pants);
+    px(X+4*U,Y+8*U+(lf?0:U),2*U,3*U-(lf?0:U),p.pants);
+  } else {
+    px(X+1.5*U,Y+8*U,5*U,2*U,p.pants);
+  }
+  /* body */
+  px(X+U,Y+4.5*U,5.5*U,4*U,p.shirt);
+  if(ch.face==="left")px(X,Y+5*U,1.5*U,3*U,p.shirt);
+  if(ch.face==="right")px(X+6*U,Y+5*U,1.5*U,3*U,p.shirt);
+  /* head */
+  px(X+0.5*U,Y,6.5*U,4.5*U,p.skin);
+  /* hair */
+  px(X+0.5*U,Y-U,6.5*U,2*U,p.hair);
+  if(ch.face==="up"){px(X+0.5*U,Y,6.5*U,4*U,p.hair);}
+  else if(ch.face==="left"){px(X+4.5*U,Y,2.5*U,3.5*U,p.hair); drawEyes(X,Y,"left");}
+  else if(ch.face==="right"){px(X+0.5*U,Y,2.5*U,3.5*U,p.hair); drawEyes(X,Y,"right");}
+  else drawEyes(X,Y,"down");
+  /* coffee mug in hand while at the coffee corner */
+  if(ch.zone==="coffee"&&(ch.present||ch===you)){
+    const hx=(ch.face==="left")? X-2*U : X+7*U;
+    px(hx,Y+6*U,2.5*U,2.5*U,"#e05a4e");
+    px(hx+0.5*U,Y+6*U,1.5*U,U,"#4a2c17");
+    const s2=Math.floor(anim*3)%3;
+    px(hx+U,Y+4*U-s2,2,2,"#ffffff88");
+  }
+  /* headphones */
+  if(ch.headphones){px(X,Y+0.5*U,1.5*U,2.5*U,"#2b2b33"); px(X+6*U,Y+0.5*U,1.5*U,2.5*U,"#2b2b33");
+    px(X+0.5*U,Y-1.5*U,6.5*U,1*U,"#2b2b33");}
+  function drawEyes(X,Y,f){
+    cx.fillStyle="#241a14";
+    if(f==="down"){cx.fillRect(X+1.8*U,Y+1.8*U,U,U); cx.fillRect(X+4.6*U,Y+1.8*U,U,U);}
+    if(f==="left"){cx.fillRect(X+1.2*U,Y+1.8*U,U,U);}
+    if(f==="right"){cx.fillRect(X+5.2*U,Y+1.8*U,U,U);}
+  }
+  /* name tag */
+  cx.font="9px monospace"; cx.textAlign="center";
+  cx.fillStyle="rgba(13,10,22,.65)";
+  const nw=cx.measureText(ch.name).width+8;
+  cx.fillRect(ch.x-nw/2,Y-4.6*U-9,nw,11);
+  cx.fillStyle=p.tag; cx.fillText(ch.name,ch.x,Y-4.6*U);
+  /* bubble */
+  if(ch.bubble){
+    cx.font="11px monospace";
+    const bw=cx.measureText(ch.bubble).width+12;
+    const bx=ch.x-bw/2, by=Y-8*U-14;
+    cx.fillStyle="#f7f3e8"; cx.fillRect(bx,by,bw,17);
+    cx.fillStyle="#241a14"; cx.strokeStyle="#241a14";
+    cx.fillRect(ch.x-2,by+17,4,4);
+    cx.fillText(ch.bubble,ch.x,by+12);
+  }
+}
+
+/* ---------- ambient light by time of day ---------- */
+function lightOverlay(){
+  let a=0, col="0,0,60";
+  const h=gmin/60;
+  if(h<7.5){a=.38;} else if(h<9){a=.18*(9-h)/1.5;}
+  else if(h>20){a=.45; col="10,5,50";}
+  else if(h>17){a=.28*(h-17)/3; col="60,25,10";}
+  if(a>0){cx.fillStyle=`rgba(${col},${a})`; cx.fillRect(0,0,cv.width,cv.height);}
+}
+
+/* ---------------- main loop ---------------- */
+let anim=0, last=performance.now(), uiTimer=0;
+function frame(now){
+  const dt=Math.min((now-last)/1000,0.05); last=now; anim+=dt;
+  if(realTime) gmin=nowMin();
+  else if(!dayOver) gmin+=dt*MIN_PER_SEC; else gmin+=dt*MIN_PER_SEC*0.3;
+
+  playerMove(dt);
+  stepChar(you,dt);
+  coworkers.forEach(c=>{if(c.present)stepChar(c,dt);});
+  runSchedules();
+
+  uiTimer+=dt;
+  if(uiTimer>0.5){uiTimer=0; document.getElementById('clock').textContent="🕘 "+fmtTime(gmin); staleCheck(); syncUI();
+    const [tx,ty]=tileOf(you), z=zoneAt(tx,ty);
+    if(z!=="door") {
+      const c=nearestCoworker(2.2);
+      hint(c?("Press <kbd>E</kbd> to wave at "+c.name+" 👋"):(meetingLocked&&nearGlassDoor()?"Press <kbd>E</kbd> to knock ✊":""));
+    }
+  }
+  everyone.forEach(c=>{if(c.bubble){c.bubbleT-=dt; if(c.bubbleT<=0)c.bubble=null;}});
+
+  /* ---- draw ---- */
+  cx.clearRect(0,0,cv.width,cv.height);
+  for(let y=0;y<TH;y++)for(let x=0;x<TW;x++)drawTile(x,y);
+  drawBookshelf(); drawSofa();
+  DESKS.forEach(d=>{
+    const owner=everyone.find(c=>c.desk===d);
+    const occ=owner&&owner.present!==false&&owner.zone==="desk"&&(owner!==you||!leftOffice);
+    const lampOn=owner? (owner===you? !leftOffice&&!dayOver : owner.present):false;
+    drawDesk(d,lampOn,occ);
+  });
+  drawMeetingTable(); drawWhiteboard(); drawCounter(); drawLunchTable();
+  updateDoor(dt);
+  PLANTS.forEach(drawPlant); TREES.forEach(drawTree); drawBench(); drawDoorArt();
+  drawMeetingDoor(); drawMeetingSign();
+  /* characters sorted by y */
+  everyone.slice().sort((a,b)=>a.y-b.y).forEach(drawPerson);
+  lightOverlay();
+
+  requestAnimationFrame(frame);
+}
+setTimeMode(true);
+const h0=nowMin()/60;
+if(h0<8.5||h0>17.5) setTimeout(()=>toast("It's outside office hours right now, so the room is quiet — try ⏩ demo day to watch a full workday."),1500);
+syncUI();
+requestAnimationFrame(frame);
+showHelp();
+cv.focus();
+</script>
+</body>
+</html>
